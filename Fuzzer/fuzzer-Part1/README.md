@@ -1,2 +1,0 @@
-# fuzzer
-fuzzy fuzzer
