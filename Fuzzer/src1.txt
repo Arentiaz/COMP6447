@@ -1,0 +1,18 @@
+line 71 and 97 both use a raw action variable as a filename path identifier. As action is just simply 
+concatenated onto the end of the filepath into buf, this means that a filepath such as ./webpath/../../../../etc/passwd 
+could be utilised, where 71 part of write file could be used to overwrite password files and line 97 could be used to read password files.
+This would also apply to anyfile in the system, could be traversable to and rewritten and is extremley dangerous. Idealy a check would be
+conducted on action for control characters.
+
+line 82 and line 139, both call read_socket of MAX_LEN size. This is dangerous as within the read_socket function, the main function used to
+actually read data, recv does not add a null terminating (0x00) to signify the end of the input. eg a normal allocation:
+\0xfa\0xf3\0xcf\0x12\0x00\0x00\0x00\0x00\0xab\0x32
+however if recv read the maximum 16 bytes above:
+\0xfa\0xf3\0xcf\0x12\0x32\0xaa\0xds\0xqa\0xab\0x32
+We see this becomes an issue when the pointer for the variable containing the recv input is then called by another function that expects a
+null byte (0x00).
+instead of just reading \0xfa\0xf3\0xcf\0x12\0x00, it now reads \0xfa\0xf3\0xcf\0x12\0x32\0xaa\0xds\0xqa\0xab\0x32 
+and so on until it hits\0x00.
+As both line 84 and line 143 call the above input pointers from recv, they will get read and overrun to the next pointers and so on until
+0x00 is called, exposing possibly valuable information stored adjacted to the allocated memory.
+To solve this, the size for recv should be MAX_LEN - 1, and as such a null character will always exist due to memset(#,0,#)
